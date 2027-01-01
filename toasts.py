@@ -37,7 +37,8 @@ def app_name(key):
             return name
     name = re.split(r"[\\/]", key)[-1].split("!")[0]
     name = re.sub(r"(_[a-z0-9]{13}|\.exe)$", "", name, flags=re.I).split(".")[-1]
-    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name).strip()[:40] or "Windows"
+    name = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name).strip()[:40]
+    return name[:1].upper() + name[1:] or "Windows"
 
 
 def read_xml(raw):

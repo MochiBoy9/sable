@@ -101,7 +101,11 @@ desktop.mkdir(exist_ok=True)
 (desktop / "Shopping list.txt").write_text("milk")
 home.mkdir(exist_ok=True)
 (home / "config.json").write_text(json.dumps({"welcomed": True, "home": {"place": {"name": "Lisbon", "lat": 38.72, "lon": -9.13}}}))
+# a fresh test machine shows the last page of Windows' own setup over everything
+subprocess.run(["powershell", "-Command", "Stop-Process -Name WWAHost,CloudExperienceHost,UserOOBEBroker,msoobe -Force -ErrorAction SilentlyContinue"])
+time.sleep(2)
 shot("0-before")
+print("in front at first:", at(w // 2, h // 3))
 
 subprocess.run(["powershell", "-ExecutionPolicy", "Bypass", "-File", str(root / "dist" / "Sable" / "install.ps1"), "-NoStart"], check=True)
 t = time.time()

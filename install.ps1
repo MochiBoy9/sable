@@ -15,7 +15,11 @@ if ($LASTEXITCODE -ge 8) { throw "Copying the files failed." }
 Get-ChildItem $to -Recurse -File | Unblock-File  # Windows refuses to load some files that came from the internet
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath("Programs")) "Sable.lnk"))
 $s.TargetPath = $exe; $s.WorkingDirectory = $to; $s.Description = "Home screen with local AI"; $s.Save()
-if ($first) { Set-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" Sable $exe }  # later on, the switch in the sidebar decides
+if ($first) {  # later on, the switch in the sidebar decides
+    $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+    if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
+    Set-ItemProperty $run Sable "`"$exe`""
+}
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Sable"
 New-Item $key -Force | Out-Null
 $values = @{ DisplayName = "Sable"; DisplayVersion = (Get-Content "$to\version.txt" -TotalCount 1); DisplayIcon = $exe; InstallLocation = $to; Publisher = "Sable"

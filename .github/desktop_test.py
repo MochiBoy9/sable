@@ -98,6 +98,16 @@ def shown():
     return urllib.request.urlopen and any(c["name"] == "Sable" and "Ready 0.0" not in c["text"] for c in call("checkup")["checks"])
 
 
+def clear():
+    """A fresh test machine shows the last page of Windows' own setup, or the Start menu, over everything."""
+    subprocess.run(["powershell", "-Command", "Stop-Process -Name WWAHost,CloudExperienceHost,UserOOBEBroker,msoobe -Force -ErrorAction SilentlyContinue"])
+    time.sleep(1)
+    if "Windows.UI.Core.CoreWindow" in at(w // 2, h // 3):
+        u.keybd_event(0x1B, 0, 0, 0)  # Esc
+        u.keybd_event(0x1B, 0, 2, 0)
+        time.sleep(1)
+
+
 w, h = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
 print("Windows", sys.getwindowsversion(), f"{w}x{h}", "explorer:", bool(u.FindWindowW("Shell_TrayWnd", None)))
 desktop = Path(os.environ["USERPROFILE"]) / "Desktop"
@@ -105,11 +115,8 @@ desktop.mkdir(exist_ok=True)
 (desktop / "Shopping list.txt").write_text("milk")
 home.mkdir(exist_ok=True)
 (home / "config.json").write_text(json.dumps({"welcomed": True, "home": {"place": {"name": "Lisbon", "lat": 38.72, "lon": -9.13}}}))
-# a fresh test machine shows the last page of Windows' own setup over everything
-subprocess.run(["powershell", "-Command", "Stop-Process -Name WWAHost,CloudExperienceHost,UserOOBEBroker,msoobe -Force -ErrorAction SilentlyContinue"])
-time.sleep(2)
-# and GitHub's own program has a console open, which is put away
-subprocess.run(["powershell", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"])
+clear()
+subprocess.run(["powershell", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"])  # GitHub's own console
 time.sleep(1)
 shot("0-before")
 print("in front at first:", at(w // 2, h // 3))
@@ -130,6 +137,7 @@ time.sleep(4)
 colors = shot("1-home")
 check("draws more than a blank page", colors > 500, f"{colors} colors")
 mid = (w // 2, h // 3)
+clear()
 check("is the desktop", at(*mid).startswith("Sable ["), at(*mid))
 check("is not in Alt+Tab or the taskbar", bool(u.GetWindowLongPtrW(sable, -20) & 0x80))
 check("starts at sign-in", call("autostart") is True)
@@ -196,6 +204,7 @@ for c in call("checkup")["checks"]:
 
 subprocess.run(["powershell", "-Command", "Stop-Process -Name explorer -Force; Start-Sleep 3; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }"])
 time.sleep(10)
+clear()
 back = wait(lambda: instance() and at(*mid).startswith("Sable ["), 40)
 time.sleep(4)
 shot("5-after-explorer")
@@ -209,6 +218,7 @@ def close():
 check("closes when asked", bool(close()))
 log = (home / "sable.log").read_text("utf-8", "replace")
 for again in range(2):
+    (home / "sable.log").unlink()
     t = time.time()
     subprocess.Popen([str(exe)])
     wait(lambda: "drawn" in (home / "sable.log").read_text("utf-8", "replace"))

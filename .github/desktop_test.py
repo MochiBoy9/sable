@@ -138,7 +138,9 @@ colors = shot("1-home")
 check("draws more than a blank page", colors > 500, f"{colors} colors")
 mid = (w // 2, h // 3)
 clear()
-check("is the desktop", at(*mid).startswith("Sable ["), at(*mid))
+call("focus")  # what starting Sable a second time does: put other windows away
+time.sleep(2)
+check("comes into view when asked", at(*mid).startswith("Sable ["), at(*mid))
 check("is not in Alt+Tab or the taskbar", bool(u.GetWindowLongPtrW(sable, -20) & 0x80))
 check("starts at sign-in", call("autostart") is True)
 

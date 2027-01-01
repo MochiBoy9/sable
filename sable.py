@@ -107,13 +107,18 @@ class Hub:
         self.ai, self.monitor, self.live = AI(self.home), system.Monitor(), None
         self.alerts, self.covered, self.ready_in, self.look_now = [], False, 0.0, threading.Event()
         self.low_battery = self.low_disk = False
+        self.steps = []  # how the start went, for the log
         self.agenda = agenda.Agenda(self.store, self.agenda_changed, self.ring, self.hush)
 
+    def step(self, name):
+        if not self.ready_in:
+            self.steps.append(f"{name} {time.perf_counter() - LAUNCHED:.2f}")
+
     # -- telling the window --
-    def emit(self, kind, **data):
+    def emit(self, event, /, **data):
         with self.lock:
             for q in self.listeners:
-                q.put({"type": kind, **data})
+                q.put({"type": event, **data})
 
     def agenda_changed(self):
         self.emit("agenda", timers=self.store.data["timers"], reminders=self.store.data["reminders"])
@@ -339,7 +344,9 @@ class Api:
     def shown(self, b):
         """The window has drawn its first picture."""
         if not self.hub.ready_in:
+            self.hub.step("drawn")
             self.hub.ready_in = time.perf_counter() - LAUNCHED
+            print("Start, in seconds:", ", ".join(self.hub.steps))
 
     def set(self, b):
         config = self.hub.store.set(b.get("key"), b.get("value"))
@@ -561,7 +568,9 @@ def make_server(hub, token, port=0):
                 return self._reply(404, {"error": "Not found"})
             if not self._allowed(q.get("t")):
                 return self._reply(403, {"error": "Open Sable from its own window."})
-            if u.path in ("/", "/alert"):  # the state travels inside the page, so the first picture needs no second request
+            if u.path in ("/", "/alert"):
+                hub.step("page asked for")
+                # the state travels inside the page, so the first picture needs no second request
                 page = (HERE / "ui" / ("index.html" if u.path == "/" else "alert.html")).read_text("utf-8")
                 state = json.dumps(hub.boot()).replace("<", "\\u003c")
                 return self._reply(200, page.replace("{{state}}", state, 1).encode(), "text/html; charset=utf-8")
@@ -678,7 +687,9 @@ def main():
             print(url, flush=True)
             threading.Event().wait()
         note.write_text(json.dumps({"port": server.server_port, "token": token}), "utf-8")
+        hub.step("server")
         import desktop
+        hub.step("window library")
         desktop.run(hub, url)
     except KeyboardInterrupt:
         pass

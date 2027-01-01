@@ -106,6 +106,7 @@ class DesktopHost:
     # -- being the desktop --
     def attach(self):
         """Before the window is seen for the first time: give it to the desktop and keep it at the bottom from then on."""
+        self.hub.step("window made")
         form = self.window.native
         self.hwnd = int(form.Handle.ToInt64())
         self._tool(self.hwnd)

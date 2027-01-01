@@ -1,6 +1,7 @@
 """Run with: python -m unittest. No internet, no graphics card and no window needed."""
 import json
 import os
+import queue
 import sqlite3
 import tempfile
 import threading
@@ -267,6 +268,14 @@ class LocalAI(Base):
         self.assertTrue(done.wait(10))
         self.assertEqual(told, [("model", "qwen"), ("text", "Hel"), ("text", "lo"), ("done", "")])
         self.assertIn("It is Friday.", s.seen[-1][1]["messages"][0]["content"])
+
+    def test_answer_reaches_the_window(self):
+        self.serve(lambda path, b: (200, {"models": [{"name": "qwen"}]}) if path == "/api/tags" else (200, b'{"message":{"content":"Blue"}}\n'))
+        q = queue.Queue()
+        self.hub.listeners.append(q)
+        self.assertEqual(sable.Api(self.hub).line({"text": "why is the sky blue"})["do"], "ask")
+        got = [q.get(timeout=10) for _ in range(3)]
+        self.assertEqual(got, [{"type": "ask", "kind": k, "data": d} for k, d in (("model", "qwen"), ("text", "Blue"), ("done", ""))])
 
 
 class Server(Base):

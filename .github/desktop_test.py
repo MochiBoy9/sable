@@ -51,10 +51,14 @@ def at(x, y):
 
 
 def shot(file):
+    """Save a picture, and return how many different colors the screen shows. A blank window has a handful."""
     try:
-        ImageGrab.grab().save(shots / f"{file}.png")
+        picture = ImageGrab.grab()
+        picture.save(shots / f"{file}.png")
+        return len(set(picture.resize((160, 120)).getdata()))
     except OSError as e:
         print("no picture:", e)
+        return 0
 
 
 def wait(what, seconds=40):
@@ -104,6 +108,9 @@ home.mkdir(exist_ok=True)
 # a fresh test machine shows the last page of Windows' own setup over everything
 subprocess.run(["powershell", "-Command", "Stop-Process -Name WWAHost,CloudExperienceHost,UserOOBEBroker,msoobe -Force -ErrorAction SilentlyContinue"])
 time.sleep(2)
+# and GitHub's own program has a console open, which is put away
+subprocess.run(["powershell", "-Command", "(New-Object -ComObject Shell.Application).MinimizeAll()"])
+time.sleep(1)
 shot("0-before")
 print("in front at first:", at(w // 2, h // 3))
 
@@ -118,9 +125,10 @@ ready = wait(shown)
 check("draws its first picture", bool(ready))
 sable = u.FindWindowW(None, "Sable")
 print("window", name(sable), "owner", name(u.GetWindowLongPtrW(sable, -8)))
-print(next(c for c in call("checkup")["checks"] if c["name"] == "Sable"))
+print((home / "sable.log").read_text("utf-8", "replace"))
 time.sleep(4)
-shot("1-home")
+colors = shot("1-home")
+check("draws more than a blank page", colors > 500, f"{colors} colors")
 mid = (w // 2, h // 3)
 check("is the desktop", at(*mid).startswith("Sable ["), at(*mid))
 check("is not in Alt+Tab or the taskbar", bool(u.GetWindowLongPtrW(sable, -20) & 0x80))
@@ -141,9 +149,14 @@ if note:
     before = u.GetForegroundWindow()
     call("alert_try")
     pop = wait(lambda: u.FindWindowW(None, "Sable alert"), 15)
-    time.sleep(3)
+    t = time.time()
+    up = wait(lambda: at(w - 200, 60).startswith("Sable alert"), 15)
+    print(f"alert after {time.time() - t:.1f} s")
+    r = W.RECT()
+    u.GetWindowRect(W.HWND(pop or 0), ctypes.byref(r))
+    time.sleep(1)
     shot("2-alert")
-    check("an urgent alert shows above everything", bool(pop) and at(w - 200, 60).startswith("Sable alert"), at(w - 200, 60))
+    check("an urgent alert shows above everything", up, f"{at(w - 200, 60)}, alert window at {r.left},{r.top},{r.right},{r.bottom}")
     check("the alert does not take the keyboard", u.GetForegroundWindow() == before, f"{name(before)} -> {name(u.GetForegroundWindow())}")
     call("alert_action", key="try", do="dismiss")
     time.sleep(1)
@@ -188,12 +201,23 @@ time.sleep(4)
 shot("5-after-explorer")
 check("comes back after Explorer restarts", bool(back), at(*mid))
 
-subprocess.run([str(exe), "--quit"], timeout=30)
-gone = wait(lambda: "Sable.exe" not in subprocess.run(["tasklist"], capture_output=True, text=True).stdout, 20)
-check("closes when asked", bool(gone))
+def close():
+    subprocess.run([str(exe), "--quit"], timeout=30)
+    return wait(lambda: "Sable.exe" not in subprocess.run(["tasklist"], capture_output=True, text=True).stdout, 20)
+
+
+check("closes when asked", bool(close()))
+log = (home / "sable.log").read_text("utf-8", "replace")
+for again in range(2):
+    t = time.time()
+    subprocess.Popen([str(exe)])
+    wait(lambda: "drawn" in (home / "sable.log").read_text("utf-8", "replace"))
+    print(f"warm start {again + 1}: {time.time() - t:.1f} s from double-click to picture")
+    time.sleep(2)
+    log += (home / "sable.log").read_text("utf-8", "replace")
+    close()
 subprocess.run(["powershell", "-ExecutionPolicy", "Bypass", "-File", str(exe.parent / "uninstall.ps1")])
 check("uninstalls", not exe.exists())
-log = (home / "sable.log").read_text("utf-8", "replace")
 print("--- log ---\n" + log)
 check("no errors in the log", "Traceback" not in log)
 sys.exit(f"{len(failed)} failed: {', '.join(failed)}" if failed else 0)

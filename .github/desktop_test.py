@@ -22,6 +22,7 @@ u.GetForegroundWindow.restype = W.HWND
 u.SetWindowPos.argtypes = [W.HWND, W.HWND] + [ctypes.c_int] * 4 + [W.UINT]
 u.GetWindowTextW.argtypes, u.GetClassNameW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int], [W.HWND, W.LPWSTR, ctypes.c_int]
 u.SetForegroundWindow.argtypes = [W.HWND]
+u.ShowWindowAsync.argtypes = [W.HWND, ctypes.c_int]
 u.GetWindowLongPtrW.restype, u.GetWindowLongPtrW.argtypes = ctypes.c_ssize_t, [W.HWND, ctypes.c_int]
 
 root = Path(__file__).resolve().parent.parent
@@ -207,7 +208,24 @@ for c in call("checkup")["checks"]:
 subprocess.run(["powershell", "-Command", "Stop-Process -Name explorer -Force; Start-Sleep 3; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }"])
 time.sleep(10)
 clear()
-back = wait(lambda: instance() and at(*mid).startswith("Sable ["), 40)
+
+
+def owner():
+    return name(u.GetWindowLongPtrW(u.FindWindowW(None, "Sable"), -8))
+
+
+def seen():
+    """The test machine opens its own WSL console when Explorer starts, sooner or later. Put that one away, and nothing else."""
+    top = u.GetAncestor(u.WindowFromPoint(W.POINT(*mid)), 2)
+    if "wsl.exe [CASCADIA_HOSTING_WINDOW_CLASS]" in name(top):
+        print("put away:", name(top))
+        u.ShowWindowAsync(top, 6)
+    return instance() and name(top).startswith("Sable [")
+
+
+joined = wait(lambda: "[Progman]" in owner() or "[WorkerW]" in owner(), 40)
+check("belongs to the new desktop after Explorer restarts", bool(joined), owner())
+back = wait(seen, 40)
 time.sleep(4)
 shot("5-after-explorer")
 check("comes back after Explorer restarts", bool(back), at(*mid))

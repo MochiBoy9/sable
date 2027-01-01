@@ -1,0 +1,67 @@
+# Tests and builds every change, and tries the home screen on a real Windows desktop. A change on main with a new VERSION in
+# updates.py is also published as a release.
+name: Build
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: write # to publish the release
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          architecture: x64
+      - name: Test
+        run: python -m unittest -v
+      - name: Build
+        run: ./build.ps1
+      - name: Install and try it on the desktop
+        run: |
+          python -m pip install -q pillow
+          python .github/desktop_test.py
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: shots
+      - name: Zip
+        run: Compress-Archive dist\Sable Sable-windows.zip
+      - name: Keep the build
+        if: matrix.os == 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sable-windows
+          path: Sable-windows.zip
+      - name: Publish
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.os == 'windows-latest'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $tag = "v" + (Get-Content dist\Sable\version.txt -TotalCount 1)
+          $tags = gh release list --limit 200 --json tagName --jq ".[].tagName"
+          if ($LASTEXITCODE) { throw "Could not list the releases." }
+          if ($tags -contains $tag) { "$tag is already published."; exit 0 }
+          gh release create $tag Sable-windows.zip --target $env:GITHUB_SHA --title "Sable $($tag.Substring(1))" --generate-notes
+          if ($LASTEXITCODE) { throw "Publishing failed." }

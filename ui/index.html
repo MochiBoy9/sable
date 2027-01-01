@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sable</title>
+<link rel="icon" href="/ui/icon.svg">
+<link rel="stylesheet" href="/ui/app.css">
+<link rel="modulepreload" href="/ui/core.js"><link rel="modulepreload" href="/ui/glass.js"><link rel="modulepreload" href="/ui/widgets.js">
+</head>
+<body>
+<div id="wall" aria-hidden="true"></div>
+<main id="home" aria-label="Home screen"></main>
+<button id="handle" aria-label="Open the Sable sidebar" title="Sable sidebar"><i></i></button>
+<aside id="panel" aria-label="Sable sidebar" hidden></aside>
+<div id="float"></div>
+<div id="alerts" role="alert"></div>
+<div id="toast" role="status"></div>
+<svg id="lenses" width="0" height="0" aria-hidden="true"></svg>
+<script type="application/json" id="state">{{state}}</script>
+<script type="module" src="/ui/home.js"></script>
+</body>
+</html>
